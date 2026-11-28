@@ -5,6 +5,7 @@ import numpy as np
 import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 from vision import project_to_camera
+import cv2
 
 
 # --- defining constants ---
@@ -108,23 +109,21 @@ def vcov_ellipse(x_est, P_est):
 
     plt.show()
 
-def covariance_ellipse(x_est, P_est, n_sigma=2.0, n_points=40):
-    """Points (mm) of the n_sigma uncertainty ellipse of the (x, y) position."""
-    cov = np.asarray(P_est)[:2, :2]                    # x, y part of the covariance
-    eigvals, eigvecs = np.linalg.eigh(cov)             # axes of the ellipse
-    radii = n_sigma * np.sqrt(np.maximum(eigvals, 0))  # std (mm), not variance
+def covariance_ellipse(x_est, P_est, n_sigma, n_points=40):
+    cov = np.asarray(P_est)[:2, :2]                    
+    eigvals, eigvecs = np.linalg.eigh(cov)            
+    radii = n_sigma * np.sqrt(eigvals) 
     t = np.linspace(0, 2 * np.pi, n_points)
-    circle = np.stack([np.cos(t), np.sin(t)])          # unit circle, 2 x N
-    points = eigvecs @ (radii[:, None] * circle)       # scale then rotate
-    return (points + np.asarray(x_est)[:2].reshape(2, 1)).T   # N x 2, centred on the robot
+    circle = np.stack([np.cos(t), np.sin(t)])          
+    points = eigvecs @ (radii[:, None] * circle)     
+    return (points + np.asarray(x_est)[:2].reshape(2, 1)).T
 
 
-def draw_covariance_ellipse(frame, x_est, P_est, to_camera, camera_ok, n_sigma=2.0):
-    """Draw the uncertainty ellipse: green with camera, red with odometry only."""
-    from vision import project_to_camera
-    color = (0, 255, 0) if camera_ok else (0, 0, 255)
+def draw_covariance_ellipse(frame, x_est, P_est, to_camera, detection_valid, n_sigma=2.0):
+    color = (0, 255, 0) if detection_valid else (0, 0, 255)
     pts = project_to_camera(covariance_ellipse(x_est, P_est, n_sigma), to_camera)
     cv2.polylines(frame, [pts], True, color, 2)
     sx, sy = np.sqrt(P_est[0, 0]), np.sqrt(P_est[1, 1])
-    label = f"{'camera' if camera_ok else 'odometry only'} | std x {sx:.1f} mm, y {sy:.1f} mm"
+    label = f"{'camera' if detection_valid else 'odometry only'} | std x {sx:.1f} mm, y {sy:.1f} mm"
     cv2.putText(frame, label, (15, 170), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+    return 0
