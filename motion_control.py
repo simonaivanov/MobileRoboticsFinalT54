@@ -3,9 +3,9 @@ from local_navigation import prox
 import numpy as np
 
 tolerance = 10  # distance tolerance to consider goal reached
-gain_angle = 1.0  # gain for angle correction
-gain_distance = 0.5  # gain for distance correction
-osbtThrH = 20  # high threshold for obstacle detection
+gain_angle = 10.0  # gain for angle correction
+gain_distance = 25  # gain for distance correction
+obstThrH = 20  # high threshold for obstacle detection
 obstThrL = 10  # low threshold for obstacle detection
 
 
@@ -23,6 +23,9 @@ def tracking(pos_x, pos_y, angle, heading_x, heading_y):
 def controller(pos_x, pos_y, angle, heading_x, heading_y, v_left, v_right):
     # compute the speed commands based on the angle difference and distance to the goal
     angle_diff, drho = tracking(pos_x, pos_y, angle, heading_x, heading_y)
+    if v_left == 0 :
+        v_left = 100
+        v_right = 100
     left_cmd = v_left - gain_angle * angle_diff + gain_distance * drho
     right_cmd = v_right + gain_angle * angle_diff + gain_distance * drho
     
