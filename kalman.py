@@ -1,5 +1,11 @@
 import numpy as np
 import matplotlib.pyplot as plt
+from numpy.linalg import eig
+import numpy as np
+import matplotlib.patches as mpatches
+import matplotlib.pyplot as plt
+from vision import project_to_camera
+
 
 # --- defining constants ---
 # speed is about 20mm/s this means that per sampling period the robot moves about 2mm
@@ -30,7 +36,7 @@ def compute_odometry(vl_raw, vr_raw, old_heading):
     vr_conv = vr_raw*speed_conv_factor
     avg_v = (vl_conv + vr_conv) / 2
     # compute angular speed
-    omega = (vr_conv - vl_conv) / dist_btwn_wheels
+    omega = (vl_conv - vr_conv) / dist_btwn_wheels
     dtheta = omega*Ts
     new_heading = old_heading+dtheta
     dx = avg_v * np.cos(new_heading)*Ts
@@ -79,3 +85,46 @@ def kalman_filter_main(x_est_prev, P_est_prev, vl_raw, vr_raw, robot_pose_cam, d
         return x_est, P_est
     # camera can't see the thymio so we only use odometry
     return x_est_a_priori, P_est_a_priori
+
+# def kalman_call(x_est_prev, P_est_prev, vl_raw, vr_raw, robot_pose_cam, detection_valid):
+#     x_est, P_est = kalman_filter_main(x_est_prev, P_est_prev, vl_raw, vr_raw, robot_pose_cam, detection_valid)
+#     return x_est, P_est
+
+
+# --- uncertainty ellipse ---
+def vcov_ellipse(x_est, P_est):
+    sigma_x2 = P_est[0, 0]
+    sigma_y2 = P_est[1, 1]
+    ellipse_x_y = np.array([[sigma_x2, 0], [0, sigma_y2]])
+
+    w,v=eig(ellipse_x_y)
+    theta = np.arctan2(v[1,1], v[0,1])
+    ellipse = mpatches.Ellipse(xy=(0,0), width=w[0], height=w[1], angle=np.degrees(theta))
+
+    fig, ax = plt.subplots()
+    ax.add_patch(ellipse)
+    ax.set_xlim(-100, 100)
+    ax.set_ylim(-100, 100)
+
+    plt.show()
+
+def covariance_ellipse(x_est, P_est, n_sigma=2.0, n_points=40):
+    """Points (mm) of the n_sigma uncertainty ellipse of the (x, y) position."""
+    cov = np.asarray(P_est)[:2, :2]                    # x, y part of the covariance
+    eigvals, eigvecs = np.linalg.eigh(cov)             # axes of the ellipse
+    radii = n_sigma * np.sqrt(np.maximum(eigvals, 0))  # std (mm), not variance
+    t = np.linspace(0, 2 * np.pi, n_points)
+    circle = np.stack([np.cos(t), np.sin(t)])          # unit circle, 2 x N
+    points = eigvecs @ (radii[:, None] * circle)       # scale then rotate
+    return (points + np.asarray(x_est)[:2].reshape(2, 1)).T   # N x 2, centred on the robot
+
+
+def draw_covariance_ellipse(frame, x_est, P_est, to_camera, camera_ok, n_sigma=2.0):
+    """Draw the uncertainty ellipse: green with camera, red with odometry only."""
+    from vision import project_to_camera
+    color = (0, 255, 0) if camera_ok else (0, 0, 255)
+    pts = project_to_camera(covariance_ellipse(x_est, P_est, n_sigma), to_camera)
+    cv2.polylines(frame, [pts], True, color, 2)
+    sx, sy = np.sqrt(P_est[0, 0]), np.sqrt(P_est[1, 1])
+    label = f"{'camera' if camera_ok else 'odometry only'} | std x {sx:.1f} mm, y {sy:.1f} mm"
+    cv2.putText(frame, label, (15, 170), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)

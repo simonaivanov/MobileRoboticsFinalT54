@@ -2,7 +2,7 @@ import cv2
 
 
 def main():
-    camera = cv2.VideoCapture(0)
+    camera = cv2.VideoCapture(1)
     window_name = "Aperçu de la caméra"
 
     try:

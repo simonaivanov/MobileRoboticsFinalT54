@@ -5,9 +5,9 @@ from kalman import wrap_angle
 
 LOOKAHEAD_RADIUS = 55.0  # mm
 KP_DISTANCE = 2.0        # motor units / mm
-KP_ANGLE = 100.0         # motor units / rad
+KP_ANGLE = 200.0         # motor units / rad
 ARRIVAL_TOLERANCE = 10.0  # mm
-MOTOR_LIMIT = 300        # motor units
+MOTOR_LIMIT = 100        # motor units
 
 
 def follow_trajectory(samples, robot_pose, progress_index=0):
