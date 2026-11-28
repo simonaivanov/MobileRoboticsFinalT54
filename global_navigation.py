@@ -12,7 +12,7 @@ from shapely.ops import unary_union, nearest_points
 
 EPS = 1e-6                        # mm, numerical tolerance for geometric tests
 ROBOT_W = 110                     # mm, Thymio width (to be measured)
-MARGIN = 2                        # mm, safety margin
+MARGIN = 10                        # mm, safety margin
 INFLATION = ROBOT_W / 2 + MARGIN  # mm, obstacle inflation
 ARENA_MARGIN = 100                # mm, the robot may leave the grid by this much
 SAMPLE_STEP = 30                  # mm, spacing of the sampled points along the path
