@@ -1,4 +1,5 @@
 from math import atan2, cos, hypot
+import time
 from local_navigation import prox
 from kalman import wrap_angle
 
@@ -8,6 +9,7 @@ KP_DISTANCE = 5.0        # motor units / mm
 KP_ANGLE = 200.0 *10        # motor units / rad
 ARRIVAL_TOLERANCE = 10.0  # mm
 MOTOR_LIMIT = 100        # motor units
+ESCAPE_DURATION = 1.5  # seconds
 obstThrH = 1500
 obstThrL = 800
 
@@ -41,7 +43,7 @@ def follow_trajectory(samples, robot_pose, progress_index=0):
     right = round(max(-MOTOR_LIMIT, min(MOTOR_LIMIT, forward - turn)))
     return left, right, progress_index, target, False
 
-def motion (samples, robot_pose, progress_index, state, capteurs):
+def motion (samples, robot_pose, progress_index, state, capteurs, escape_timer):
     capteurs = capteurs[:5]                      # 5 front sensors, ignore the 2 rear ones
     if state == 0: 
         # switch from goal tracking to obst avoidance if obstacle detected
@@ -49,19 +51,23 @@ def motion (samples, robot_pose, progress_index, state, capteurs):
             state = 1
     elif state == 1:
         if max(capteurs) < obstThrL:
-            state = 0
+            state = 2
+            escape_timer = time.monotonic() + ESCAPE_DURATION
             if samples is not None and progress_index < len(samples) - 2:
-                progress_index += 1
-            left, right = 60
-            return left, right, progress_index, target, reached, state
+                progress_index += 2
+    elif state == 2 and time.monotonic() > escape_timer:
+        state = 0
             
     if  state == 0 :
         # goal tracking: turn toward the goal
         left, right, progress_index, target, reached = follow_trajectory(
             samples, robot_pose, progress_index)
-        return left, right, progress_index, target, reached, state
+        return left, right, progress_index, target, reached, state, escape_timer
+    
+    if state == 2:
+        return MOTOR_LIMIT, MOTOR_LIMIT, progress_index, None, False, state, escape_timer
     
     else:
         # obstacle avoidance
         left, right=  prox(MOTOR_LIMIT, MOTOR_LIMIT, capteurs)
-        return clip(left), clip(right), progress_index, None, False, state
+        return clip(left), clip(right), progress_index, None, False, state, escape_timer
