@@ -4,8 +4,8 @@ from kalman import wrap_angle
 
 
 LOOKAHEAD_RADIUS = 55.0  # mm
-KP_DISTANCE = 2.0        # motor units / mm
-KP_ANGLE = 200.0         # motor units / rad
+KP_DISTANCE = 5.0        # motor units / mm
+KP_ANGLE = 200.0 *10        # motor units / rad
 ARRIVAL_TOLERANCE = 10.0  # mm
 MOTOR_LIMIT = 100        # motor units
 obstThrH = 1500
@@ -50,8 +50,10 @@ def motion (samples, robot_pose, progress_index, state, capteurs):
     elif state == 1:
         if max(capteurs) < obstThrL:
             state = 0
-            if samples is not None and progress_index < len(samples) - 1:
-                progress_index += 1 
+            if samples is not None and progress_index < len(samples) - 2:
+                progress_index += 1
+            left, right = 60
+            return left, right, progress_index, target, reached, state
             
     if  state == 0 :
         # goal tracking: turn toward the goal

@@ -1,7 +1,10 @@
 def prox(v_left, v_right, prox_horizontal):
 
-    w_l = [40,  20, -20, -20, -40]
-    w_r = [-40, -20, -20,  20,  40]
+   #w_l = [40,  20, -20, -20, -40]
+    #w_r = [-40, -20, -20,  20,  40]
+
+    w_l = [20, 15, 10, 5, 0]
+    w_r = [0, 5, 10, 15, 20]
 
     # Scale factors for sensors and constant factor
     sensor_scale = 200
