@@ -50,6 +50,8 @@ def motion (samples, robot_pose, progress_index, state, capteurs):
     elif state == 1:
         if max(capteurs) < obstThrL:
             state = 0
+            if samples is not None and progress_index < len(samples) - 1:
+                progress_index += 1 
             
     if  state == 0 :
         # goal tracking: turn toward the goal
