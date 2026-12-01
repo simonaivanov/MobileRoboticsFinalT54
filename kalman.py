@@ -17,16 +17,18 @@ dist_btwn_wheels = 95 # mm, TO BE CALIBRATED!
 # Ts = 0.1 # sampling period
 
 # --- parameters to tune ---
-qp = 0.08187005706172469 #0.0784 # variance on position state, need to tune with speed, if thymio is about 28 mm/s,
+qp = 0.08187005706172469 * 30 #0.0784 # variance on position state, need to tune with speed, if thymio is about 28 mm/s,
 # then error is about 10% so 2.8mm and for 0.1 Ts that is 0.28mm so 0.28^2 is 0.0784mm^2
 rpx = 0.024870551616 # variance on position x measurement from the camera, std abuot 0.157704mm
 rpy = 0.051717127396 # variance on position y measurement, std about 0.227414
 # q_nu = 5 # variance on speed state, taken as an estimate from the exercise 8
 # r_nu = 5 # variance on speed measurement, taken as estimate from excercise 8
 rt = 0.000045306361 # variance on camera theta measurement, std about 0.006731rad
-qt = 0.0289 # variance on state theta estimate 0.017rad = about 1 degrees error, squared
+qt = 2.2492345665530437e-05 # variance on state theta estimate 0.017rad = about 1 degrees error, squared
 # so 0.05^2 is 0.0025
 
+# tuning during testing of the kalman
+qt = 0.0081 
 
 def wrap_angle(theta):
     return (theta+np.pi)%(2*np.pi) - np.pi
