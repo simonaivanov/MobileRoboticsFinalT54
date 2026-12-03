@@ -46,7 +46,6 @@ def compute_odometry(vl_raw, vr_raw, old_heading, Ts):
     :return dx: the change in the x position over one timestep Ts
     :return dy: the change in the y position over one timestep Ts
     :return dtheta: the change in the theta over one timestep Ts
-    :return new_heading: the new angle that the robot is oriented
     :return avg_v: the average speed of the 2 wheels in mm/s
     """
     # compute linear speeds first
