@@ -12,7 +12,7 @@ dist_btwn_wheels = 95 # measured directly from the thymio
 # --- parameters to tune ---
 
 # variance on the position estimate from odometry, calibrated and then tuned through testing the kalman and plotting the variance-covariance ellipse
-qp = 0.08187005706172469 # * 30 
+qp = 0.08187005706172469 * 50 
 # variance on position x measurement from the camera, calibrated and resulting std is about 0.157704mm
 rpx = 0.024870551616
 # variance on position y measurement, calibrated and resulting std is about 0.227414
@@ -20,7 +20,7 @@ rpy = 0.051717127396
 # variance on camera theta measurement, calibrated and resulting std about 0.006731rad
 rt = 0.000045306361 
 # variance on theta estimate from odometry, calibrated and then tuned through testing the kalman and plotting the variance-covariance ellipse
-qt = 2.2492345665530437e-05 
+qt = 2.2492345665530437e-05 * 50
 
 # tuning during testing of the kalman
 # qt = 0.0081 
