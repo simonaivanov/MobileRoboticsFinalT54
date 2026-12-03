@@ -9,9 +9,10 @@ import matplotlib.pyplot as plt
 from heapq import heappush, heappop
 from shapely.geometry import box, Point, LineString
 from shapely.ops import unary_union, nearest_points
+from vision import project_to_camera
 
 EPS = 1e-6                        # mm, numerical tolerance for geometric tests
-ROBOT_W = 110                     # mm, Thymio width (to be measured)
+ROBOT_W = 110                     # mm
 MARGIN = 10                        # mm, safety margin
 INFLATION = ROBOT_W / 2 + MARGIN  # mm, obstacle inflation
 ARENA_MARGIN = 100                # mm, the robot may leave the grid by this much
@@ -274,11 +275,8 @@ def plot_steps(obstacles, thymio_pos, goal, result, arena_w, arena_h, robot_w, c
 
 
 # 10. Drawing on the camera image (OpenCV, BGR colours)
-# vision imports this module, so project_to_camera is imported inside the
-# functions to avoid a circular import.
 def draw_obstacles(frame, obstacles, inflated_obstacles, to_camera):
     """Draw inflated obstacles (orange, transparent) and real obstacles (blue outline)."""
-    from vision import project_to_camera
     overlay = frame.copy()
     for poly in inflated_obstacles:
         pts = project_to_camera(list(poly.exterior.coords), to_camera)
