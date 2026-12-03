@@ -1,5 +1,4 @@
 from itertools import combinations
-from global_navigation import plan_path
 from tictactoe import find_best_move
 import cv2
 import numpy as np
@@ -7,12 +6,12 @@ from shapely.geometry import Polygon
 from skimage.transform import hough_line, hough_line_peaks
 
 
-camera_id = 0 # identifiant de la caméra
-camera_width = 1920 # largeur souhaitée en pixels
-fps = 30 # fréquence souhaitée
-warmup_frames = 30*1  #nombre de frames ignorées au démarrage (pour stabilisation de la capture)
-threshold_grid = 100
-grid_side_mm = 700
+CAMERA_ID = 0 # camera ID
+CAMERA_WIDTH = 1920 # desired width in pixels
+FPS = 30 # desired frame rate
+WARMUP_FRAMES = 30*1  #number of frames skipped at startup (to stabilize capture)
+THRESHOLD_GRID = 90
+GRID_SIDE_MM = 700 
 
 
 # ==========================================================
@@ -21,110 +20,177 @@ grid_side_mm = 700
 
 
 
-def initialize_camera(camera_id=0, width=1080, fps=30, warmup_frames=30):
+def initialize_camera(CAMERA_ID=0, width=1080, FPS=30, WARMUP_FRAMES=30):
     """
-    Ouvre, configure et stabilise la caméra.
+    Open, configure, and warm up the camera.
 
-    Entrées :
-        camera_id    : identifiant de la caméra
-        width        : largeur souhaitée en pixels
-        fps          : fréquence souhaitée
-        warmup_frames: nombre de frames ignorées au démarrage
+    Inputs:
+        CAMERA_ID    : camera ID
+        width        : desired width in pixels
+        FPS          : desired frame rate
+        WARMUP_FRAMES: number of frames skipped at startup
 
-    Sortie :
-        cap : objet cv2.VideoCapture prêt à être utilisé
+    Output:
+        cap : cv2.VideoCapture object ready to use
     """
 
-    cap = cv2.VideoCapture(camera_id)
+    cap = cv2.VideoCapture(CAMERA_ID)
 
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-    cap.set(cv2.CAP_PROP_FPS, fps)
+    cap.set(cv2.CAP_PROP_FPS, FPS)
 
     if not cap.isOpened():
-        raise RuntimeError("Impossible d'ouvrir la caméra")
+        raise RuntimeError("Could not open the camera")
 
-    # Ignorer les premières images
-    for _ in range(warmup_frames):
+    # Skip the first frames
+    for _ in range(WARMUP_FRAMES):
         ret, _ = cap.read()
 
         if not ret:
             cap.release()
             raise RuntimeError(
-                "Erreur pendant l'initialisation de la caméra"
+                "Error during camera initialization"
             )
 
     actual_width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
     actual_height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     actual_fps = cap.get(cv2.CAP_PROP_FPS)
 
-    print("Caméra initialisée")
-    print(f"Résolution : {actual_width} x {actual_height}")
-    print(f"FPS configurés : {actual_fps}")
+    print("Camera initialized")
+    print(f"Resolution: {actual_width} x {actual_height}")
+    print(f"Configured FPS: {actual_fps}")
 
     return cap
 
 
-def initialize_video(video_path, warmup_frames=0):
+def initialize_video(video_path, WARMUP_FRAMES=0):
     """
-    Ouvre une vidéo enregistrée.
+    Open a recorded video.
 
-    Entrée :
-        video_path : chemin vers le fichier vidéo
-        warmup_frames : nombre d'images à ignorer au début
+    Input:
+        video_path : path to the video file
+        WARMUP_FRAMES : number of frames to skip at the beginning
 
-    Sortie :
-        cap : objet cv2.VideoCapture
+    Output:
+        cap : cv2.VideoCapture object
     """
 
     cap = cv2.VideoCapture(video_path)
 
     if not cap.isOpened():
-        raise RuntimeError("Impossible d'ouvrir la vidéo")
+        raise RuntimeError("Could not open the video")
 
-    for _ in range(warmup_frames):
+    for _ in range(WARMUP_FRAMES):
         ret, _ = cap.read()
         if not ret:
             cap.release()
-            raise RuntimeError("Vidéo trop courte pour ignorer les premières images")
+            raise RuntimeError("Video is too short to skip the initial frames")
 
     return cap
 
 
 
 # ==========================================================
-# FONCTIONS D'INITIALISATION VISION
+# VISION INITIALIZATION FUNCTIONS
 # ==========================================================
 
 class GridNotDetectedError(RuntimeError):
     pass
 
 
-def detect_grid(frame):
+def show_detection(images):
+    """Show the diagnostic images in a mosaic."""
+    if not images:
+        return
+
+    tile_width = max(image.shape[1] for image in images.values())
+    image_height = max(image.shape[0] for image in images.values())
+    title_height = 72
+    tiles = []
+    for title, image in images.items():
+        if image.ndim == 2:
+            image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+        height, width = image.shape[:2]
+        panel = np.zeros((title_height + image_height, tile_width, 3), dtype=np.uint8)
+        y = title_height + (image_height - height) // 2
+        x = (tile_width - width) // 2
+        panel[y:y + height, x:x + width] = image
+        font = cv2.FONT_HERSHEY_SIMPLEX
+        (text_width, _), _ = cv2.getTextSize(title, font, 1.8, 3)
+        title_scale = 1.8 * min(1.0, max(1, tile_width - 32) / text_width)
+        cv2.putText(panel, title, (16, 54), font,
+                    title_scale, (255, 255, 255), 3, cv2.LINE_AA)
+        tiles.append(panel)
+
+    tile_count = len(tiles)
+    if tile_count == 1:
+        mosaic = tiles[0]
+    else:
+        if len(tiles) % 2:
+            tiles.append(np.zeros_like(tiles[0]))
+        mosaic = np.vstack([np.hstack(tiles[i:i + 2]) for i in range(0, len(tiles), 2)])
+    window = "Image Processing Steps"
+    cv2.namedWindow(window, cv2.WINDOW_NORMAL | cv2.WINDOW_KEEPRATIO)
+    cv2.imshow(window, mosaic)
+
+    zoomed = False
+
+    def on_click(event, x, y, _flags, _data):
+        nonlocal zoomed
+        if event != cv2.EVENT_LBUTTONDOWN or tile_count == 1:
+            return
+        if zoomed:
+            cv2.imshow(window, mosaic)
+            zoomed = False
+            return
+        if 0 <= x < mosaic.shape[1] and 0 <= y < mosaic.shape[0]:
+            index = 2 * (y // tiles[0].shape[0]) + x // tile_width
+            if index < tile_count:
+                tile = tiles[index]
+                height, width = mosaic.shape[:2]
+                tile_height, tile_width_px = tile.shape[:2]
+                scale = min(width / tile_width_px, height / tile_height)
+                enlarged = cv2.resize(
+                    tile, (round(tile_width_px * scale), round(tile_height * scale)),
+                    interpolation=cv2.INTER_LANCZOS4,
+                )
+                enlarged_height, enlarged_width = enlarged.shape[:2]
+                top = (height - enlarged_height) // 2
+                left = (width - enlarged_width) // 2
+                centered = np.zeros_like(mosaic)
+                centered[top:top + enlarged_height, left:left + enlarged_width] = enlarged
+                cv2.imshow(window, centered)
+                zoomed = True
+
+    cv2.setMouseCallback(window, on_click)
+
+
+def detect_grid(frame, *, diagnostics=None):
     """
-    Détecte les droites avec Sobel et Hough.
+    Detect lines using Sobel and the Hough transform.
 
-    Entrée :
-        frame : image caméra (BGR)
+    Input:
+        frame : camera image (BGR)
 
-    Sortie :
-        Liste des 16 points d'intersection visibles (x, y) en pixels.
+    Output:
+        List of the 16 visible intersection points (x, y) in pixels.
     """
 
-    # 1. Conversion en niveaux de gris
+    # 1. Convert to grayscale
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-    # 2. Dérivées horizontale et verticale
+    # 2. Horizontal and vertical derivatives
     dx = cv2.Sobel(gray, cv2.CV_64F, 1, 0, ksize=3)
     dy = cv2.Sobel(gray, cv2.CV_64F, 0, 1, ksize=3)
 
-    # Conserver uniquement les dérivées positives
+    # Keep only the positive derivatives
     dx_positive = np.maximum(dx, 0)
     dy_positive = np.maximum(dy, 0)
 
-    # 3. Fusion des dérivées positives
+    # 3. Combine the positive derivatives
     magnitude = cv2.magnitude(dx_positive, dy_positive)
 
-    # 4. Normalisation entre 0 et 255
+    # 4. Normalize to the range 0–255
     magnitude_display = cv2.normalize(
         magnitude,
         None,
@@ -133,17 +199,17 @@ def detect_grid(frame):
         norm_type=cv2.NORM_MINMAX
     ).astype(np.uint8)
 
-    # 5. Seuillage binaire
+    # 5. Apply binary thresholding
     _, binary = cv2.threshold(
         magnitude_display,
-        threshold_grid,
+        THRESHOLD_GRID,
         255,
         cv2.THRESH_BINARY
     )
 
-    # 6. Calculer la transformée de Hough
+    # 6. Compute the Hough transform
     hough_space, angles, distances = hough_line(binary)
-    # Détecter les pics principaux et supprimer les doublons
+    # Detect the main peaks and remove duplicates
     _, peak_angles, peak_distances = hough_line_peaks(
         hough_space,
         angles,
@@ -153,23 +219,23 @@ def detect_grid(frame):
         threshold = 0.30 * hough_space.max(),
         num_peaks=8
     )
-    # Convertir l'image binaire en BGR pour les annotations en couleur.
+    # Convert the binary image to BGR for color annotations.
     annotated_binary = cv2.cvtColor(binary, cv2.COLOR_GRAY2BGR)
 
     height, width = binary.shape[:2]
 
-    # Dessiner les droites en rouge.
+    # Draw the lines in red.
     for angle, distance in zip(peak_angles, peak_distances):
 
-        # Calculer un point appartenant à la droite
+        # Compute a point on the line
         x0 = distance * np.cos(angle)
         y0 = distance * np.sin(angle)
 
-        # Calculer le vecteur directeur de la droite
+        # Compute the direction vector of the line
         dx = -np.sin(angle)
         dy = np.cos(angle)
 
-        # Tracer une droite suffisamment longue pour couvrir l'image
+        # Draw a line long enough to span the image
         length = 2 * np.hypot(width, height)
 
         pt1 = (
@@ -183,7 +249,7 @@ def detect_grid(frame):
 
         cv2.line(annotated_binary, pt1, pt2, (0, 0, 255), 2)
 
-    # Chaque droite vérifie x * cos(theta) + y * sin(theta) = rho.
+    # Each line satisfies x * cos(theta) + y * sin(theta) = rho.
     grid_points = {}
     polar_lines = list(zip(peak_distances, peak_angles))
     for (rho1, theta1), (rho2, theta2) in combinations(polar_lines, 2):
@@ -202,14 +268,21 @@ def detect_grid(frame):
     for point in grid_points:
         cv2.circle(annotated_binary, point, 5, (0, 255, 0), -1)
 
-    # 10. Affichage des résultats
-    cv2.imshow("Gradient total", magnitude_display)
-    cv2.imshow("Image binaire", binary)
-    cv2.imshow("Droites et intersections", annotated_binary)
+    # 10. Display the results
+    images = {
+        "Step 1: Original Image": frame,
+        "Step 2: Compute Gradient": magnitude_display,
+        "Step 3: Apply Binary Threshold": binary,
+        "Step 4: Hough Transform and Grid Detection": annotated_binary,
+    }
+    if diagnostics is None:
+        show_detection(images)
+    else:
+        diagnostics.update(images)
 
     if len(grid_points) != 16:
         raise GridNotDetectedError(
-            f"Grille non détectée ({len(grid_points)} intersections sur 16)"
+            f"Grid not detected ({len(grid_points)} out of 16 intersections)"
         )
 
     return list(grid_points)
@@ -217,19 +290,19 @@ def detect_grid(frame):
 
 def compute_homography(grid_points, frame):
     """
-    Transformer les pixels caméra en millimètres sur la grille.
+    Map camera pixels to millimeters on the grid.
 
-    Entrée :
-        grid_points : points détectés dans l'image
-        frame       : image source (BGR)
+    Input:
+        grid_points : points detected in the image
+        frame       : source image (BGR)
 
-    Sortie :
-        H : matrice d'homographie 3x3
+    Output:
+        H : 3x3 homography matrix
     """
     
     points = np.asarray(grid_points, dtype=np.float32)
     if len(points) < 4 or not np.isfinite(points).all():
-        raise GridNotDetectedError("Coins de grille invalides")
+        raise GridNotDetectedError("Invalid grid corners")
 
     hull = cv2.convexHull(points)
     perimeter = cv2.arcLength(hull, True)
@@ -238,7 +311,7 @@ def compute_homography(grid_points, frame):
     ).reshape(-1, 2)
 
     if len(corners) != 4 or not cv2.isContourConvex(corners):
-        raise GridNotDetectedError("grille non detect")
+        raise GridNotDetectedError("Grid not detected")
 
     center = corners.mean(axis=0)
     angles = np.arctan2(
@@ -247,11 +320,11 @@ def compute_homography(grid_points, frame):
     )
     corners = corners[np.argsort(angles)]
 
-    # Ordre horaire depuis le coin supérieur gauche dans l'image.
+    # Order clockwise from the top-left corner of the image.
     corners = np.roll(corners, -int(np.argmin(corners.sum(axis=1))), axis=0)
 
-    # Définir un carré de destination de 700 x 700 mm à 1 px/mm
-    side = grid_side_mm
+    # Define a 700 x 700 mm destination square at 1 px/mm
+    side = GRID_SIDE_MM
     square = np.array([
         [0, 0],
         [side, 0],
@@ -259,12 +332,12 @@ def compute_homography(grid_points, frame):
         [0, side]
     ], dtype=np.float32)
 
-    # Calculer l'homographie
+    # Compute the homography
     H = cv2.getPerspectiveTransform(corners, square)
     if not np.isfinite(H).all() or np.linalg.matrix_rank(H) != 3:
-        raise GridNotDetectedError("Homographie de grille invalide")
+        raise GridNotDetectedError("Invalid grid homography")
 
-    # Vérifier que la projection reste définie sur toute l'image caméra.
+    # Check that the projection is defined across the entire camera image.
     height, width = frame.shape[:2]
     frame_corners = np.array(
         [(0, 0), (width - 1, 0), (width - 1, height - 1), (0, height - 1)],
@@ -272,35 +345,35 @@ def compute_homography(grid_points, frame):
     )
     denominators = frame_corners @ H[2, :2] + H[2, 2]
     if denominators.min() <= 0 <= denominators.max():
-        raise GridNotDetectedError("grille non detect")
+        raise GridNotDetectedError("Grid not detected")
 
     return H
 
 
 def detect_shape_in_cell(cell):
     """
-    Détecter une croix ou un carré dans une case.
+    Detect a cross or square in a cell.
 
-    Sorties :
-        shape    : "cross", "square" ou None
-        vertices : coordonnées Nx2 des sommets dans la case
+    Outputs:
+        shape    : "cross", "square", or None
+        vertices : Nx2 vertex coordinates within the cell
     """
 
-    # Convertir la case en niveaux de gris
+    # Convert the cell to grayscale
     gray = cv2.cvtColor(cell, cv2.COLOR_BGR2GRAY)
 
-    # Vérifier que le contraste est suffisant
+    # Check that the contrast is sufficient
     dark, light = np.percentile(gray, (5, 95))
     if light - dark < 25:
         return None, None
 
-    # Extraire les formes sombres sur fond clair
+    # Extract dark shapes from the light background
     _, binary = cv2.threshold(
         gray, 0, 255,
         cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU
     )
 
-    # Détecter les contours
+    # Detect contours
     contours, _ = cv2.findContours(
         binary,
         cv2.RETR_LIST,
@@ -309,37 +382,37 @@ def detect_shape_in_cell(cell):
 
     height, width = gray.shape
 
-    # Examiner les contours du plus grand au plus petit
+    # Inspect contours from largest to smallest
     for contour in sorted(contours, key=cv2.contourArea, reverse=True):
 
         x, y, w, h = cv2.boundingRect(contour)
         area = cv2.contourArea(contour)
 
-        # Ignorer les contours trop petits
+        # Skip contours that are too small
         if area < 0.015 * width * height:
             break
 
-        # Ignorer les contours touchant les bords
+        # Skip contours that touch the edges
         if x == 0 or y == 0 or x + w == width or y + h == height:
             continue
 
-        # Approximer le contour par un polygone
+        # Approximate the contour with a polygon
         perimeter = cv2.arcLength(contour, True)
         polygon = cv2.approxPolyDP(
             contour, 0.025 * perimeter, True
         )
 
-        # Vérifier que la forme n'est pas trop allongée
+        # Check that the shape is not too elongated
         _, (side_a, side_b), _ = cv2.minAreaRect(contour)
 
         if min(side_a, side_b) < 0.65 * max(side_a, side_b):
             continue
 
-        # Identifier un carré
+        # Identify a square
         if len(polygon) == 4 and cv2.isContourConvex(polygon):
             shape = "square"
 
-        # Identifier une croix
+        # Identify a cross
         elif (
             len(polygon) >= 8
             and area < 0.85 * cv2.contourArea(cv2.convexHull(contour))
@@ -349,7 +422,7 @@ def detect_shape_in_cell(cell):
         else:
             continue
 
-        # Renvoyer les sommets du polygone détecté
+        # Return the vertices of the detected polygon
         vertices = polygon[:, 0].astype(np.float32)
 
         return shape, vertices
@@ -357,38 +430,59 @@ def detect_shape_in_cell(cell):
     return None, None
 
 
-def detect_board(frame, H):
+def detect_board(frame, H, *, diagnostics=None):
     """
-    Détecter les formes dans la grille de 700 x 700 mm.
+    Detect shapes in the 700 x 700 mm grid.
 
-    Sorties :
-        board    : matrice 3x3 ("cross", "square" ou None)
-        obstacles : un polygone par forme détectée, en mm
+    Outputs:
+        board    : 3x3 array ("cross", "square", or None)
+        obstacles : one polygon per detected shape, in mm
 
-    Repère fixe :
-        Origine : coin supérieur gauche
-        X : vers la droite
-        Y : vers le bas
+    Fixed coordinate system:
+        Origin: top-left corner
+        X: rightward
+        Y: downward
     """
 
     margin = 8
 
-    # Inclure les deux bords à 0 et 700, à raison d'un pixel par mm.
-    rectified = cv2.warpPerspective(
-        frame, H, (grid_side_mm + 1, grid_side_mm + 1)
-    )
-    cv2.imshow("Image corrigee", rectified)
+    grid_size = GRID_SIDE_MM + 1
+    rectified = cv2.warpPerspective(frame, H, (grid_size, grid_size))
 
-    # Initialiser la matrice des formes et la liste des obstacles
+    height, width = frame.shape[:2]
+    corners = np.array([[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
+                       dtype=np.float64)
+    projected = np.column_stack((corners, np.ones(4))) @ H.T
+    denominators = projected[:, 2]
+    rectified_display = rectified
+    # A horizon within the image prevents fitting its entire projection.
+    if np.all(denominators > 0) or np.all(denominators < 0):
+        projected = projected[:, :2] / denominators[:, None]
+        lower = projected.min(axis=0)
+        span_x, span_y = projected.max(axis=0) - lower
+        scale = min(1.0, (width - 1) / span_x, (height - 1) / span_y)
+        fit = np.array([
+            [scale, 0, -scale * lower[0]],
+            [0, scale, -scale * lower[1]],
+            [0, 0, 1],
+        ])
+        display_size = (int(np.ceil(span_x * scale)) + 1, int(np.ceil(span_y * scale)) + 1)
+        rectified_display = cv2.warpPerspective(frame, fit @ H, display_size)
+    if diagnostics is None:
+        show_detection({"Step 5: Compute Homography and Rectify Image": rectified_display})
+    else:
+        diagnostics["Step 5: Compute Homography and Rectify Image"] = rectified_display
+
+    # Initialize the shape array and the obstacle list
     board = np.full((3, 3), None, dtype=object)
     obstacles = []
 
-    # Calculer les limites des neuf cases
+    # Compute the boundaries of the nine cells
     boundaries = np.rint(
-        np.linspace(0, grid_side_mm, 4)
+        np.linspace(0, GRID_SIDE_MM, 4)
     ).astype(int)
 
-    # Parcourir les trois lignes et les trois colonnes
+    # Iterate over the three rows and columns
     for row in range(3):
         for col in range(3):
 
@@ -397,10 +491,10 @@ def detect_board(frame, H):
             y0 = boundaries[row] + margin
             y1 = boundaries[row + 1] - margin
 
-            # Extraire la case en excluant les lignes de la grille
+            # Extract the cell without the grid lines
             cell = rectified[y0:y1, x0:x1]
 
-            # Détecter la forme et ses sommets
+            # Detect the shape and its vertices
             shape, vertices = detect_shape_in_cell(cell)
 
             board[row, col] = shape
@@ -413,50 +507,85 @@ def detect_board(frame, H):
 
 
 def get_goal_position(best_move):
-    """Renvoyer le centre de la case cible en millimètres."""
+    """Return the center of the target cell in millimeters."""
     if best_move is None:
         return None
 
     row, col = best_move
-    cell_size = grid_side_mm / 3
+    cell_size = GRID_SIDE_MM / 3
     return (col + 0.5) * cell_size, (row + 0.5) * cell_size
 
 
 # ==========================================================
-# INITIALISATION COMPLETE DE LA VISION
+# FULL VISION INITIALIZATION
 # ==========================================================
 
 def initialize_vision(frame):
     """
-    Effectuer l'initialisation complète sur une seule image.
+    Initialize the full vision pipeline from a single image.
 
-    Entrée :
-        frame : image caméra
+    Input:
+        frame : camera image
 
-    Sortie :
-        H : homographie vers la grille redressée
-        obstacles : polygones détectés dans la grille, en mm
-        goal_mm : centre de la case cible en mm, ou None
+    Output:
+        H : homography to the rectified grid
+        obstacles : polygons detected in the grid, in mm
+        goal_mm : center of the target cell in mm, or None
     """
-    grid_points = detect_grid(frame)
-    H = compute_homography(grid_points, frame)
+    diagnostics = {}
+    try:
+        grid_points = detect_grid(frame, diagnostics=diagnostics)
+        H = compute_homography(grid_points, frame)
+        board, obstacles = detect_board(frame, H, diagnostics=diagnostics)
+        best_move = find_best_move(board)
+        goal_mm = get_goal_position(best_move)
 
-    board, obstacles = detect_board(frame, H)
-    best_move = find_best_move(board)
-    goal_mm = get_goal_position(best_move)
+        grid_size = GRID_SIDE_MM + 1
+        result = cv2.warpPerspective(frame, H, (grid_size, grid_size))
+        cell_size = GRID_SIDE_MM / 3
+        shape_colors = {"square": (0, 210, 255), "cross": (255, 220, 0)}
+        occupied_cells = ((row, col, shape) for (row, col), shape in np.ndenumerate(board)
+                          if shape is not None)
+        for (row, col, shape), obstacle in zip(occupied_cells, obstacles):
+            color = shape_colors[shape]
+            vertices = np.rint(obstacle.exterior.coords[:-1]).astype(np.int32)
+            for x, y in vertices:
+                cv2.circle(result, (int(x), int(y)), 5, (0, 0, 255), -1, cv2.LINE_AA)
+            label_origin = (round(col * cell_size) + 12, round(row * cell_size) + 32)
+            cv2.putText(result, shape.capitalize(), label_origin, cv2.FONT_HERSHEY_SIMPLEX,
+                        0.85, (0, 0, 0), 5, cv2.LINE_AA)
+            cv2.putText(result, shape.capitalize(), label_origin, cv2.FONT_HERSHEY_SIMPLEX,
+                        0.85, color, 2, cv2.LINE_AA)
+        if goal_mm is not None:
+            goal_x, goal_y = map(round, goal_mm)
+            row, col = best_move
+            label_origin = (round(col * cell_size) + 12, round(row * cell_size) + 32)
+            goal_color = (0, 200, 0)
+            half_size = round(cell_size * 0.21)
+            cv2.rectangle(result, (goal_x - half_size, goal_y - half_size),
+                          (goal_x + half_size, goal_y + half_size), goal_color, 4, cv2.LINE_AA)
+            cv2.drawMarker(result, (goal_x, goal_y), (0, 0, 255),
+                           cv2.MARKER_CROSS, 36, 4, cv2.LINE_AA)
+            cv2.putText(result, "best moove", label_origin, cv2.FONT_HERSHEY_SIMPLEX,
+                        0.85, (0, 0, 0), 5, cv2.LINE_AA)
+            cv2.putText(result, "best moove", label_origin, cv2.FONT_HERSHEY_SIMPLEX,
+                        0.85, goal_color, 2, cv2.LINE_AA)
+        diagnostics["Step 6: Detect Shapes and Find Best Move"] = result
+    finally:
+        show_detection(diagnostics)
 
     return H, obstacles, goal_mm
 
 
 # ==========================================================
-# TEMPS REEL
+# REAL TIME
 # ==========================================================
 
 THYMIO_MARKER_ID = 0
 
 
 def detect_thymio(frame, H, detector=None):
-    """Renvoyer (x, y, theta) en mm et radians, ou None."""
+    """Return (x, y, theta) in mm and radians, or None."""
     if detector is None:
         dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
         detector = cv2.aruco.ArucoDetector(dictionary)
@@ -478,13 +607,13 @@ def detect_thymio(frame, H, detector=None):
 
 
 def project_to_camera(points_mm, to_camera):
-    """Projeter des coordonnées en mm vers des pixels entiers."""
+    """Project coordinates in mm to integer pixel coordinates."""
     points = np.asarray(points_mm, dtype=np.float32).reshape(1, -1, 2)
     return np.rint(cv2.perspectiveTransform(points, to_camera)[0]).astype(np.int32)
 
 
 def draw_thymio(frame, thymio_pos, to_camera):
-    label = "Thymio non detecte"
+    label = "Thymio not detected"
     if thymio_pos is not None:
         x, y, theta = thymio_pos
         arrow_mm = [(x, y), (x + 50 * np.cos(theta), y + 50 * np.sin(theta))]
@@ -504,81 +633,23 @@ def draw_thymio(frame, thymio_pos, to_camera):
 def main():
 
     # --------------------------------------------------
-    # LANCEMENT CAMERA
+    # CAMERA STARTUP
     # --------------------------------------------------
 
-    cap = initialize_camera(camera_id, camera_width, fps, warmup_frames)
+    cap = initialize_camera(CAMERA_ID, CAMERA_WIDTH, FPS, WARMUP_FRAMES)
 
     try:
         # --------------------------------------------------
-        # INITIALISATION VISION (UNE FOIS)
+        # ONE-TIME VISION INITIALIZATION
         # --------------------------------------------------
 
         ret, frame = cap.read()
 
         if not ret:
-            raise RuntimeError("Impossible de lire l'image")
+            raise RuntimeError("Could not read the image")
 
-        H, obstacles, goal_mm = initialize_vision(frame)
-        dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-        detector = cv2.aruco.ArucoDetector(dictionary)
-
-        # Détecter la pose de départ sur l'image d'initialisation.
-        thymio_pos = detect_thymio(frame, H, detector)
-        
-        waypoints_mm = None
-        if goal_mm is None:
-            print("Chemin indisponible : aucune case cible.")
-        elif thymio_pos is None:
-            print("Chemin indisponible : Thymio absent de l'image initiale.")
-        else:
-            path_result = plan_path(
-                obstacles, thymio_pos, goal_mm,
-                arena_w=grid_side_mm, arena_h=grid_side_mm,
-            )
-            if path_result["error"]:
-                print(path_result["error"])
-            else:
-                waypoints_mm = path_result["waypoints"]
-                print(f"Chemin ({path_result['length']:.1f} mm) : {waypoints_mm}")
-
-        to_camera = np.linalg.inv(H)
-        obstacle_pixels = [
-            project_to_camera(obstacle.exterior.coords[:-1], to_camera)
-            for obstacle in obstacles
-        ]
-        goal_pixel = None if goal_mm is None else project_to_camera([goal_mm], to_camera)[0]
-        path_pixels = None if not waypoints_mm else project_to_camera(waypoints_mm, to_camera)
-
-        # --------------------------------------------------
-        # BOUCLE TEMPS REEL
-        # --------------------------------------------------
-        while True:
-            ret, frame = cap.read()
-            if not ret:
-                raise RuntimeError("Impossible de lire l'image de la caméra")
-
-            thymio_pos = detect_thymio(frame, H, detector)
-            print(thymio_pos)
-            if path_pixels is not None:
-                if len(path_pixels) > 1:
-                    cv2.polylines(frame, [path_pixels], False, (0, 255, 255), 3, cv2.LINE_AA)
-                for point in path_pixels:
-                    cv2.circle(frame, tuple(point), 4, (0, 255, 255), -1)
-
-            for vertices in obstacle_pixels:
-                for point in vertices:
-                    cv2.circle(frame, tuple(point), 4, (0, 255, 0), -1)
-
-            if goal_pixel is not None:
-                cv2.drawMarker(frame, tuple(goal_pixel), (0, 0, 255),
-                               cv2.MARKER_CROSS, 24, 3, cv2.LINE_AA)
-
-            draw_thymio(frame, thymio_pos, to_camera)
-            cv2.imshow("Thymio - Vision", frame)
-
-            if cv2.waitKey(1) & 0xFF == ord("q"):
-                break
+        initialize_vision(frame)
+        cv2.waitKey(0)
 
     except GridNotDetectedError as error:
         print(error, flush=True)
