@@ -6,7 +6,7 @@ from shapely.geometry import Polygon
 from skimage.transform import hough_line, hough_line_peaks
 
 
-CAMERA_ID = 1 # camera ID
+CAMERA_ID = 0 # camera ID
 CAMERA_WIDTH = 1920 # desired width in pixels
 FPS = 30 # desired frame rate
 WARMUP_FRAMES = 30*1  #number of frames skipped at startup (to stabilize capture)
