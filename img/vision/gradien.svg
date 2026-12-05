@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1626" height="828"
+     viewBox="0 0 1626 828"
+     font-family="Arial, sans-serif">
+
+    <!-- Main container -->
+    <rect x="45" y="27" width="1534" height="774"
+          fill="#202020"
+          stroke="#444444" stroke-width="2"/>
+
+    <!-- ============================== -->
+    <!-- 1. Vertical edge               -->
+    <!-- ============================== -->
+
+    <rect x="110" y="95" width="422" height="423"
+          fill="#dddddd"/>
+
+    <path d="M321 95 H532 V518 H321 Z"
+          fill="#30343b"/>
+
+    <!-- Horizontal gradient -->
+    <path d="M209 306 H432
+             M398 280 L432 306 L398 332"
+          fill="none"
+          stroke="#e35b52"
+          stroke-width="13"/>
+
+    <text x="389" y="254"
+          font-size="50" fill="#e35b52">Gx</text>
+
+    <text x="321" y="595" text-anchor="middle"
+          font-size="46" fill="#eeeeee">
+        Vertical edge
+    </text>
+
+    <text x="321" y="665" text-anchor="middle"
+          font-size="44" fill="#eeeeee">
+        Gy ≈ 0
+    </text>
+
+    <!-- ============================== -->
+    <!-- 2. Horizontal edge             -->
+    <!-- ============================== -->
+
+    <rect x="601" y="95" width="422" height="423"
+          fill="#dddddd"/>
+
+    <path d="M601 306 H1023 V518 H601 Z"
+          fill="#30343b"/>
+
+    <!-- Vertical gradient -->
+    <path d="M812 194 V423
+             M786 388 L812 423 L838 388"
+          fill="none"
+          stroke="#3992e8"
+          stroke-width="13"/>
+
+    <text x="846" y="263"
+          font-size="50" fill="#3992e8">Gy</text>
+
+    <text x="812" y="595" text-anchor="middle"
+          font-size="46" fill="#eeeeee">
+        Horizontal edge
+    </text>
+
+    <text x="812" y="665" text-anchor="middle"
+          font-size="44" fill="#eeeeee">
+        Gx ≈ 0
+    </text>
+
+    <!-- ============================== -->
+    <!-- 3. Oblique edge                -->
+    <!-- ============================== -->
+
+    <rect x="1092" y="95" width="422" height="423"
+          fill="#dddddd"/>
+
+    <path d="M1092 518 L1514 95 V518 Z"
+          fill="#30343b"/>
+
+    <!-- Horizontal component -->
+    <path d="M1303 306 H1420
+             M1389 284 L1420 306 L1389 328"
+          fill="none"
+          stroke="#e35b52"
+          stroke-width="11"/>
+
+    <!-- Vertical component -->
+    <path d="M1303 306 V423
+             M1281 392 L1303 423 L1325 392"
+          fill="none"
+          stroke="#3992e8"
+          stroke-width="11"/>
+
+    <!-- Resultant gradient -->
+    <path d="M1303 306 L1420 423
+             M1377 414 L1420 423 L1411 380"
+          fill="none"
+          stroke="#21a879"
+          stroke-width="13"/>
+
+    <!-- Vector labels -->
+    <text x="1367" y="271"
+          font-size="46" fill="#e35b52">Gx</text>
+
+    <text x="1220" y="423"
+          font-size="46" fill="#3992e8">Gy</text>
+
+    <text x="1303" y="595" text-anchor="middle"
+          font-size="46" fill="#eeeeee">
+        Oblique edge
+    </text>
+
+    <text x="1303" y="665" text-anchor="middle"
+          font-size="44" fill="#eeeeee">
+        Gx ≠ 0 and Gy ≠ 0
+    </text>
+
+    <!-- ============================== -->
+    <!-- Legend                         -->
+    <!-- ============================== -->
+
+    <circle cx="418" cy="750" r="10" fill="#e35b52"/>
+
+    <text x="436" y="760"
+          font-size="28" fill="#cccccc">
+        Horizontal gradient
+    </text>
+
+    <circle cx="709" cy="750" r="10" fill="#3992e8"/>
+
+    <text x="727" y="760"
+          font-size="28" fill="#cccccc">
+        Vertical gradient
+    </text>
+
+    <circle cx="966" cy="750" r="10" fill="#21a879"/>
+
+    <text x="984" y="760"
+          font-size="28" fill="#cccccc">
+        Resultant gradient
+    </text>
+
+</svg>

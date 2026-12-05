@@ -1,33 +1,32 @@
 
 def check_winner(board):
     """
-    Vérifie si un joueur a gagné.
+    Check whether a player has won.
 
-    Entrée :
-        board : matrice 3x3
+    Input
+        board is a 3×3 grid.
 
-    Sortie :
-        "square", "cross" ou None
+    Returns "square" or "cross" for the winner, or None if there is no winner.
     """
 
-    # Vérification des lignes
+    # Check the rows.
     for row in range(3):
         if (board[row][0] is not None
                 and board[row][0] == board[row][1] == board[row][2]):
             return board[row][0]
 
-    # Vérification des colonnes
+    # Check the columns.
     for col in range(3):
         if (board[0][col] is not None
                 and board[0][col] == board[1][col] == board[2][col]):
             return board[0][col]
 
-    # Diagonale principale
+    # Check the main diagonal.
     if (board[0][0] is not None
             and board[0][0] == board[1][1] == board[2][2]):
         return board[0][0]
 
-    # Diagonale secondaire
+    # Check the other diagonal.
     if (board[0][2] is not None
             and board[0][2] == board[1][1] == board[2][0]):
         return board[0][2]
@@ -37,26 +36,22 @@ def check_winner(board):
 
 def minimax(board, maximizing, depth=0):
     """
-    Algorithme classique Minimax appliqué au morpion 3x3.
+    Apply the classic minimax algorithm to 3x3 tic-tac-toe.
 
-    Principe :
-        Explorer les coups possibles en supposant que
-        les deux joueurs adoptent une stratégie optimale.
+    Explore possible moves assuming both players play optimally.
 
-    Implémentation générée avec l'assistance d'OpenAI.
+    This implementation was generated with assistance from OpenAI.
 
-    Référence :
+    Reference
         Harvard CS50 AI — Tic-Tac-Toe
         https://cs50.harvard.edu/ai/projects/0/tictactoe/
 
-    Convention :
-        square : joueur maximisant
-        cross  : joueur minimisant
+    The square player maximizes the score, and the cross player minimizes it.
     """
 
     winner = check_winner(board)
 
-    # Conditions de fin
+    # Handle terminal positions.
     if winner == "square":
         return 10 - depth
 
@@ -66,32 +61,32 @@ def minimax(board, maximizing, depth=0):
     if all(cell is not None for row in board for cell in row):
         return 0
 
-    # Tour des carrés : maximiser le score
+    # Maximize the score on the square player's turn.
     if maximizing:
         best_score = -float("inf")
         symbol = "square"
 
-    # Tour des croix : minimiser le score
+    # Minimize the score on the cross player's turn.
     else:
         best_score = float("inf")
         symbol = "cross"
 
-    # Tester tous les coups disponibles
+    # Try every available move.
     for row in range(3):
         for col in range(3):
 
             if board[row][col] is None:
 
-                # Jouer temporairement
+                # Make the move temporarily.
                 board[row][col] = symbol
 
-                # Explorer la suite de la partie
+                # Evaluate the resulting position.
                 score = minimax(board, not maximizing, depth + 1)
 
-                # Annuler le coup
+                # Undo the move.
                 board[row][col] = None
 
-                # Conserver le meilleur score
+                # Keep the best score.
                 if maximizing:
                     best_score = max(best_score, score)
                 else:
@@ -102,40 +97,37 @@ def minimax(board, maximizing, depth=0):
 
 def find_best_move(board):
     """
-    Détermine le meilleur coup pour les carrés.
+    Find the best move for the square player.
 
-    Entrée :
-        board : matrice 3x3 contenant
-                "square", "cross" ou None
+    Input
+        board is a 3×3 grid containing "square", "cross", or None.
 
-    Sortie :
-        best_move : (row, col)
-                    ou None si la partie est terminée
+    Returns the best move as (row, col), or None if the game is over.
     """
 
-    # Vérifier si la partie est terminée
+    # Check whether the game is over.
     if check_winner(board) is not None:
         return None
 
     best_score = -float("inf")
     best_move = None
 
-    # Tester chaque case vide
+    # Try each empty cell.
     for row in range(3):
         for col in range(3):
 
             if board[row][col] is None:
 
-                # Simuler un carré
+                # Simulate placing a square.
                 board[row][col] = "square"
 
-                # L'adversaire joue ensuite
+                # Evaluate the position with the opponent to move.
                 score = minimax(board, False, depth=1)
 
-                # Annuler le coup simulé
+                # Undo the simulated move.
                 board[row][col] = None
 
-                # Conserver le meilleur coup
+                # Keep the best move.
                 if score > best_score:
                     best_score = score
                     best_move = (row, col)
