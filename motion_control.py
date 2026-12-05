@@ -55,7 +55,7 @@ def motion (samples, robot_pose, progress_index, state, capteurs, escape_timer):
             state = 2
             escape_timer = time.monotonic() + ESCAPE_DURATION
             if samples is not None and progress_index < len(samples) - 2:
-                progress_index += SKIP_STEPS
+                progress_index += 2
     elif state == 2 and time.monotonic() > escape_timer:
         state = 0
             
