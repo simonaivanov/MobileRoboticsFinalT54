@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1520" height="880"
+     viewBox="0 0 760 440"
+     font-family="Arial, sans-serif">
+
+    <!-- Main container -->
+    <rect x="8" y="8" width="744" height="424"
+          fill="#202020"
+          stroke="#444444" stroke-width="2"/>
+
+    <defs>
+        <!-- Dashed pixel grid -->
+        <pattern id="pixel-grid"
+                 x="45" y="28"
+                 width="30" height="30"
+                 patternUnits="userSpaceOnUse">
+
+            <path d="M0 0 H30 M0 0 V30"
+                  fill="none"
+                  stroke="#8493a8"
+                  stroke-width="0.8"
+                  stroke-dasharray="4 4"/>
+
+        </pattern>
+
+        <!-- Vertical pixel guides -->
+        <pattern id="pixel-guides"
+                 x="45" y="28"
+                 width="30" height="322"
+                 patternUnits="userSpaceOnUse">
+
+            <line x1="0" y1="0"
+                  x2="0" y2="322"
+                  stroke="#8493a8"
+                  stroke-width="0.8"
+                  stroke-dasharray="4 4"/>
+
+        </pattern>
+    </defs>
+
+    <!-- ============================== -->
+    <!-- 1. Image intensity strip       -->
+    <!-- ============================== -->
+
+    <!-- Light background -->
+    <rect x="45" y="28"
+          width="600" height="120"
+          fill="#e3e5e9"
+          stroke="#94a3b8"
+          stroke-width="1.5"/>
+
+    <!-- Black line -->
+    <rect x="285" y="28"
+          width="120" height="120"
+          fill="#181818"/>
+
+    <!-- Pixel grid -->
+    <rect x="45" y="28"
+          width="600" height="120"
+          fill="url(#pixel-grid)"
+          opacity="0.7"/>
+
+    <!-- ============================== -->
+    <!-- 2. Vertical pixel guides       -->
+    <!-- ============================== -->
+
+    <!-- Extend pixel boundaries to the gradient graph -->
+    <rect x="45" y="148"
+          width="600" height="202"
+          fill="url(#pixel-guides)"
+          opacity="0.45"/>
+
+    <!-- Left edge guide -->
+    <line x1="285" y1="16"
+          x2="285" y2="350"
+          stroke="#8493a8"
+          stroke-width="1.5"
+          stroke-dasharray="5 4"/>
+
+    <!-- Right edge guide -->
+    <line x1="405" y1="16"
+          x2="405" y2="350"
+          stroke="#8493a8"
+          stroke-width="1.5"
+          stroke-dasharray="5 4"/>
+
+    <!-- ============================== -->
+    <!-- 3. Image labels                -->
+    <!-- ============================== -->
+
+    <text x="165" y="95"
+          text-anchor="middle"
+          font-size="19"
+          fill="#334155">
+        Light background
+    </text>
+
+    <text x="345" y="83"
+          text-anchor="middle"
+          font-size="19"
+          fill="#ffffff">
+        Black
+    </text>
+
+    <text x="345" y="105"
+          text-anchor="middle"
+          font-size="19"
+          fill="#ffffff">
+        line
+    </text>
+
+    <text x="525" y="95"
+          text-anchor="middle"
+          font-size="19"
+          fill="#334155">
+        Light background
+    </text>
+
+    <!-- ============================== -->
+    <!-- 4. Gradient graph axes         -->
+    <!-- ============================== -->
+
+    <!-- Vertical axis -->
+    <line x1="45" y1="180"
+          x2="45" y2="350"
+          stroke="#888888"
+          stroke-width="2"/>
+
+    <!-- Horizontal axis -->
+    <line x1="45" y1="270"
+          x2="655" y2="270"
+          stroke="#888888"
+          stroke-width="2"/>
+
+    <!-- Positive gradient label -->
+    <text x="30" y="214"
+          text-anchor="middle"
+          font-size="20"
+          fill="#eeeeee">+</text>
+
+    <!-- Zero gradient label -->
+    <text x="30" y="277"
+          text-anchor="middle"
+          font-size="20"
+          fill="#eeeeee">0</text>
+
+    <!-- Negative gradient label -->
+    <text x="30" y="337"
+          text-anchor="middle"
+          font-size="20"
+          fill="#eeeeee">−</text>
+
+    <!-- ============================== -->
+    <!-- 5. Original signed gradient    -->
+    <!-- ============================== -->
+
+    <path d="M45 270
+             H255
+             V330
+             H315
+             V270
+             H375
+             V210
+             H435
+             V270
+             H645"
+          fill="none"
+          stroke="#73849b"
+          stroke-width="4"
+          stroke-dasharray="8 5"/>
+
+    <!-- ============================== -->
+    <!-- 6. Positive gradient           -->
+    <!-- ============================== -->
+
+    <path d="M45 270
+             H375
+             V210
+             H435
+             V270
+             H645"
+          fill="none"
+          stroke="#16a34a"
+          stroke-width="4"/>
+
+    <!-- ============================== -->
+    <!-- 7. Edge annotations            -->
+    <!-- ============================== -->
+
+    <text x="415" y="193"
+          font-size="19"
+          fill="#16a34a">
+        Retained edge
+    </text>
+
+    <text x="285" y="374"
+          text-anchor="middle"
+          font-size="19"
+          fill="#8493a8">
+        Removed edge
+    </text>
+
+    <!-- ============================== -->
+    <!-- 8. Legend                      -->
+    <!-- ============================== -->
+
+    <!-- Original gradient -->
+    <line x1="80" y1="415"
+          x2="120" y2="415"
+          stroke="#73849b"
+          stroke-width="4"
+          stroke-dasharray="8 5"/>
+
+    <text x="133" y="421"
+          font-size="19"
+          fill="#eeeeee">
+        Original gradient
+    </text>
+
+    <!-- Positive gradient -->
+    <line x1="365" y1="415"
+          x2="405" y2="415"
+          stroke="#16a34a"
+          stroke-width="4"/>
+
+    <text x="418" y="421"
+          font-size="19"
+          fill="#eeeeee">
+        Positive gradient
+    </text>
+
+</svg>

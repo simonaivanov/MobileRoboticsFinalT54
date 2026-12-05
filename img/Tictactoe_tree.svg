@@ -1,0 +1,481 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1440" height="1240"
+     viewBox="0 0 720 620"
+     font-family="Arial, sans-serif"
+     color="#cccccc">
+
+    <!-- Main container -->
+    <rect x="4" y="4" width="712" height="614"
+          fill="#202020"
+          stroke="#444444" stroke-width="2"/>
+
+    <defs>
+
+        <!-- Empty tic-tac-toe board -->
+        <g id="board">
+            <rect width="80" height="80"
+                  fill="#94a3b8" fill-opacity="0.04"
+                  stroke="currentColor" stroke-width="1.3"/>
+
+            <path d="M26.67 0 V80
+                     M53.33 0 V80
+                     M0 26.67 H80
+                     M0 53.33 H80"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.2"/>
+        </g>
+
+        <!-- Thymio symbol -->
+        <g id="square">
+            <rect x="6" y="6"
+                  width="14.67" height="14.67"
+                  fill="#3992e8"/>
+        </g>
+
+        <!-- Opponent symbol -->
+        <g id="cross">
+            <path d="M7 7 L19.67 19.67
+                     M19.67 7 L7 19.67"
+                  fill="none"
+                  stroke="#e6a23c"
+                  stroke-width="3.5"/>
+        </g>
+
+        <!-- Initial board configuration -->
+        <g id="initial-board">
+
+            <use xlink:href="#board"/>
+
+            <!-- First row -->
+            <use xlink:href="#square" x="0" y="0"/>
+            <use xlink:href="#square" x="26.67" y="0"/>
+            <use xlink:href="#cross" x="53.33" y="0"/>
+
+            <!-- Second row -->
+            <use xlink:href="#cross" x="0" y="26.67"/>
+            <use xlink:href="#square" x="26.67" y="26.67"/>
+
+            <!-- Third row -->
+            <use xlink:href="#cross" x="53.33" y="53.33"/>
+
+        </g>
+
+        <!-- Move A configuration -->
+        <g id="move-a">
+            <use xlink:href="#initial-board"/>
+            <use xlink:href="#square" x="53.33" y="26.67"/>
+        </g>
+
+        <!-- Move B configuration -->
+        <g id="move-b">
+            <use xlink:href="#initial-board"/>
+            <use xlink:href="#square" x="0" y="53.33"/>
+        </g>
+
+        <!-- Move C configuration -->
+        <g id="move-c">
+            <use xlink:href="#initial-board"/>
+            <use xlink:href="#square" x="26.67" y="53.33"/>
+        </g>
+
+    </defs>
+
+    <!-- ============================== -->
+    <!-- 1. Decision tree branches      -->
+    <!-- ============================== -->
+
+    <!-- Standard branches -->
+    <g stroke="#8493a8"
+       stroke-width="1.5"
+       fill="none">
+
+        <!-- Root to depth 1 -->
+        <path d="M360 120 V140 H180 V175"/>
+        <path d="M360 140 H420 V175"/>
+
+        <!-- Move A to depth 2 -->
+        <path d="M180 285 V310 H90 V340"/>
+        <path d="M180 310 H240 V340"/>
+
+        <!-- Move B to depth 2 -->
+        <path d="M420 285 V310 H390 V340"/>
+        <path d="M420 310 H540 V340"/>
+
+        <!-- Depth 2 to depth 3 -->
+        <path d="M90 450 V475"/>
+        <path d="M240 450 V475"/>
+        <path d="M540 450 V475"/>
+
+    </g>
+
+    <!-- Optimal move -->
+    <path d="M360 120 V140 H630 V175"
+          stroke="#21a879"
+          stroke-width="3"
+          fill="none"/>
+
+    <!-- ============================== -->
+    <!-- 2. Depth 0 — Initial state     -->
+    <!-- ============================== -->
+
+    <g transform="translate(320 15)">
+
+        <use xlink:href="#initial-board"/>
+
+        <text x="40" y="100"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="#21a879">+9</text>
+
+    </g>
+
+    <text x="15" y="30"
+          font-size="14"
+          font-weight="bold"
+          fill="currentColor">
+        Depth 0 — MAX
+    </text>
+
+    <text x="15" y="48"
+          font-size="12"
+          fill="currentColor">
+        Thymio's turn
+    </text>
+
+    <!-- ============================== -->
+    <!-- 3. Depth 1 — Thymio's moves    -->
+    <!-- ============================== -->
+
+    <text x="15" y="185"
+          font-size="14"
+          font-weight="bold"
+          fill="currentColor">
+        Depth 1
+    </text>
+
+    <!-- Move A -->
+    <g transform="translate(140 180)">
+
+        <text x="50" y="-13"
+              text-anchor="start"
+              font-size="13"
+              fill="currentColor">
+            Move A
+        </text>
+
+        <rect x="53.33" y="26.67"
+              width="26.67" height="26.67"
+              fill="#3992e8" fill-opacity="0.47"/>
+
+        <use xlink:href="#move-a"/>
+
+        <text x="40" y="100"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="currentColor">0</text>
+
+        <text x="48" y="115"
+              text-anchor="start"
+              font-size="11"
+              fill="currentColor">MIN</text>
+
+    </g>
+
+    <!-- Move B -->
+    <g transform="translate(380 180)">
+
+        <text x="50" y="-13"
+              text-anchor="start"
+              font-size="13"
+              fill="currentColor">
+            Move B
+        </text>
+
+        <rect x="0" y="53.33"
+              width="26.67" height="26.67"
+              fill="#3992e8" fill-opacity="0.47"/>
+
+        <use xlink:href="#move-b"/>
+
+        <text x="40" y="100"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="#e35b52">−8</text>
+
+        <text x="48" y="115"
+              text-anchor="start"
+              font-size="11"
+              fill="currentColor">MIN</text>
+
+    </g>
+
+    <!-- Move C — Immediate victory -->
+    <g transform="translate(590 180)">
+
+        <text x="50" y="-13"
+              text-anchor="start"
+              font-size="13"
+              font-weight="bold"
+              fill="#21a879">
+            Move C
+        </text>
+
+        <!-- Winning column -->
+        <rect x="26.67" y="0"
+              width="26.67" height="80"
+              fill="#21a879" fill-opacity="0.47"/>
+
+        <use xlink:href="#move-c"/>
+
+        <rect width="80" height="80"
+              fill="none"
+              stroke="#21a879"
+              stroke-width="2"/>
+
+        <text x="40" y="100"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="#21a879">+9</text>
+
+        <text x="40" y="115"
+              text-anchor="middle"
+              font-size="11"
+              fill="#21a879">Victory</text>
+
+    </g>
+
+    <!-- ============================== -->
+    <!-- 4. Depth 2 — Opponent's moves  -->
+    <!-- ============================== -->
+
+    <text x="15" y="330"
+          font-size="14"
+          font-weight="bold"
+          fill="currentColor">
+        Depth 2
+    </text>
+
+    <!-- Move A — Opponent response 1 -->
+    <g transform="translate(50 345)">
+
+        <rect x="0" y="53.33"
+              width="26.67" height="26.67"
+              fill="#e6a23c" fill-opacity="0.47"/>
+
+        <use xlink:href="#move-a"/>
+        <use xlink:href="#cross" x="0" y="53.33"/>
+
+        <text x="40" y="100"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="#21a879">+7</text>
+
+        <text x="48" y="115"
+              text-anchor="start"
+              font-size="11"
+              fill="currentColor">MAX</text>
+
+    </g>
+
+    <!-- Move A — Opponent response 2 -->
+    <g transform="translate(200 345)">
+
+        <rect x="26.67" y="53.33"
+              width="26.67" height="26.67"
+              fill="#e6a23c" fill-opacity="0.47"/>
+
+        <use xlink:href="#move-a"/>
+        <use xlink:href="#cross" x="26.67" y="53.33"/>
+
+        <text x="40" y="100"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="currentColor">0</text>
+
+        <text x="48" y="115"
+              text-anchor="start"
+              font-size="11"
+              fill="currentColor">MAX</text>
+
+    </g>
+
+    <!-- Move B — Opponent response 1 -->
+    <g transform="translate(350 345)">
+
+        <!-- Winning diagonal for the opponent -->
+        <path d="M66.67 13.33
+                 L40 40
+                 L13.33 66.67"
+              stroke="#e35b52"
+              stroke-width="22"
+              opacity="0"/>
+
+        <!-- Winning right column -->
+        <rect x="53.33" y="0"
+              width="26.67" height="80"
+              fill="#e35b52" fill-opacity="0.47"/>
+
+        <use xlink:href="#move-b"/>
+        <use xlink:href="#cross" x="53.33" y="26.67"/>
+
+        <text x="40" y="100"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="#e35b52">−8</text>
+
+        <text x="40" y="115"
+              text-anchor="middle"
+              font-size="11"
+              fill="#e35b52">Defeat</text>
+
+    </g>
+
+    <!-- Move B — Opponent response 2 -->
+    <g transform="translate(500 345)">
+
+        <rect x="26.67" y="53.33"
+              width="26.67" height="26.67"
+              fill="#e6a23c" fill-opacity="0.47"/>
+
+        <use xlink:href="#move-b"/>
+        <use xlink:href="#cross" x="26.67" y="53.33"/>
+
+        <text x="40" y="100"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="currentColor">0</text>
+
+        <text x="48" y="115"
+              text-anchor="start"
+              font-size="11"
+              fill="currentColor">MAX</text>
+
+    </g>
+
+    <!-- ============================== -->
+    <!-- 5. Depth 3 — Terminal states   -->
+    <!-- ============================== -->
+
+    <text x="15" y="470"
+          font-size="14"
+          font-weight="bold"
+          fill="currentColor">
+        Depth 3
+    </text>
+
+    <!-- Move A — Victory -->
+    <g transform="translate(50 480)">
+
+        <!-- Winning central column -->
+        <rect x="26.67" y="0"
+              width="26.67" height="80"
+              fill="#21a879" fill-opacity="0.47"/>
+
+        <use xlink:href="#move-a"/>
+        <use xlink:href="#cross" x="0" y="53.33"/>
+        <use xlink:href="#square" x="26.67" y="53.33"/>
+
+        <text x="40" y="97"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="#21a879">+7</text>
+
+        <text x="40" y="112"
+              text-anchor="middle"
+              font-size="11"
+              fill="#21a879">Victory</text>
+
+    </g>
+
+    <!-- Move A — Draw -->
+    <g transform="translate(200 480)">
+
+        <use xlink:href="#move-a"/>
+        <use xlink:href="#cross" x="26.67" y="53.33"/>
+        <use xlink:href="#square" x="0" y="53.33"/>
+
+        <text x="40" y="97"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="currentColor">0</text>
+
+        <text x="40" y="112"
+              text-anchor="middle"
+              font-size="11"
+              fill="currentColor">Draw</text>
+
+    </g>
+
+    <!-- Move B — Draw -->
+    <g transform="translate(500 480)">
+
+        <use xlink:href="#move-b"/>
+        <use xlink:href="#cross" x="26.67" y="53.33"/>
+        <use xlink:href="#square" x="53.33" y="26.67"/>
+
+        <text x="40" y="97"
+              text-anchor="middle"
+              font-size="17"
+              font-weight="bold"
+              fill="currentColor">0</text>
+
+        <text x="40" y="112"
+              text-anchor="middle"
+              font-size="11"
+              fill="currentColor">Draw</text>
+
+    </g>
+
+    <!-- ============================== -->
+    <!-- 6. Legend                      -->
+    <!-- ============================== -->
+
+    <!-- Thymio -->
+    <rect x="125" y="604"
+          width="10" height="10"
+          fill="#3992e8"/>
+
+    <text x="142" y="613"
+          font-size="12"
+          fill="currentColor">
+        Thymio (MAX)
+    </text>
+
+    <!-- Opponent -->
+    <path d="M290 604 L300 614
+             M300 604 L290 614"
+          fill="none"
+          stroke="#e6a23c"
+          stroke-width="3"/>
+
+    <text x="310" y="613"
+          font-size="12"
+          fill="currentColor">
+        Opponent (MIN)
+    </text>
+
+    <!-- Optimal move -->
+    <line x1="475" y1="609"
+          x2="500" y2="609"
+          stroke="#21a879"
+          stroke-width="3"/>
+
+    <text x="510" y="613"
+          font-size="12"
+          fill="currentColor">
+        Optimal move
+    </text>
+
+</svg>

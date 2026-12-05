@@ -6,12 +6,13 @@ from kalman import wrap_angle
 
 LOOKAHEAD_RADIUS = 55.0  # mm
 KP_DISTANCE = 5.0        # motor units / mm
-KP_ANGLE = 200.0         # motor units / rad
+KP_ANGLE = 200.0 *2       # motor units / rad
 ARRIVAL_TOLERANCE = 10.0  # mm
-MOTOR_LIMIT = 500        # motor units
-ESCAPE_DURATION = 1.5  # seconds
-obstThrH = 1500
-obstThrL = 800
+MOTOR_LIMIT = 300        # motor units
+ESCAPE_DURATION = 0.5  # seconds
+obstThrH = 1000
+obstThrL = 600
+SKIP_STEPS = 3
 
 
 def clip(v):

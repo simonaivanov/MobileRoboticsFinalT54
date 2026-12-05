@@ -10,14 +10,22 @@ CAMERA_ID = 0 # camera ID
 CAMERA_WIDTH = 1920 # desired width in pixels
 FPS = 30 # desired frame rate
 WARMUP_FRAMES = 30*1  #number of frames skipped at startup (to stabilize capture)
-THRESHOLD_GRID = 90
-GRID_SIDE_MM = 700 
+THRESHOLD_GRID = 100  # binary threshold for the normalized gradient (0–255)
+GRID_SIDE_MM = 700  # physical side length of the square grid in millimeters
+THYMIO_MARKER_ID = 0  # ArUco marker ID used to identify the Thymio
+K_OB = 5 # rejection factor for oblique derivative components
+
+# Hough transform parameters
+HOUGH_MIN_DISTANCE = 20     # Minimum separation between peaks in distance bins
+HOUGH_MIN_ANGLE = 15        # Minimum separation between peaks in angle bins
+HOUGH_THRESHOLD = 0.30      # Minimum peak strength relative to the maximum vote count
+HOUGH_NUM_PEAKS = 8         # Maximum number of detected lines
 
 
 # ==========================================================
 # CAMERA
 # ==========================================================
-
+# Open a camera or video file and skip the initial frames.
 
 
 def initialize_camera(CAMERA_ID=0, width=1080, FPS=30, WARMUP_FRAMES=30):
@@ -91,15 +99,46 @@ def initialize_video(video_path, WARMUP_FRAMES=0):
 
 
 # ==========================================================
-# VISION INITIALIZATION FUNCTIONS
+# DISPLAY
 # ==========================================================
+# Draw the processing previews and provide click-to-zoom in the mosaic.
 
-class GridNotDetectedError(RuntimeError):
-    pass
+def global_display(images, *, detection_result=None):
+    """Draw the detection result and show the processing steps in a mosaic."""
+    if detection_result is not None:
+        frame, H, board, obstacles, best_move, goal_mm = detection_result
+        grid_size = GRID_SIDE_MM + 1
+        result = cv2.warpPerspective(frame, H, (grid_size, grid_size))
+        cell_size = GRID_SIDE_MM / 3
+        shape_colors = {"square": (0, 210, 255), "cross": (255, 220, 0)}
+        occupied_cells = ((row, col, shape) for (row, col), shape in np.ndenumerate(board)
+                          if shape is not None)
+        for (row, col, shape), obstacle in zip(occupied_cells, obstacles):
+            color = shape_colors[shape]
+            vertices = np.rint(obstacle.exterior.coords[:-1]).astype(np.int32)
+            for x, y in vertices:
+                cv2.circle(result, (int(x), int(y)), 5, (0, 0, 255), -1, cv2.LINE_AA)
+            label_origin = (round(col * cell_size) + 12, round(row * cell_size) + 32)
+            cv2.putText(result, shape.capitalize(), label_origin, cv2.FONT_HERSHEY_SIMPLEX,
+                        0.85, (0, 0, 0), 5, cv2.LINE_AA)
+            cv2.putText(result, shape.capitalize(), label_origin, cv2.FONT_HERSHEY_SIMPLEX,
+                        0.85, color, 2, cv2.LINE_AA)
+        if goal_mm is not None:
+            goal_x, goal_y = map(round, goal_mm)
+            row, col = best_move
+            label_origin = (round(col * cell_size) + 12, round(row * cell_size) + 32)
+            goal_color = (0, 200, 0)
+            half_size = round(cell_size * 0.21)
+            cv2.rectangle(result, (goal_x - half_size, goal_y - half_size),
+                          (goal_x + half_size, goal_y + half_size), goal_color, 4, cv2.LINE_AA)
+            cv2.drawMarker(result, (goal_x, goal_y), (0, 0, 255),
+                           cv2.MARKER_CROSS, 36, 4, cv2.LINE_AA)
+            cv2.putText(result, "best moove", label_origin, cv2.FONT_HERSHEY_SIMPLEX,
+                        0.85, (0, 0, 0), 5, cv2.LINE_AA)
+            cv2.putText(result, "best moove", label_origin, cv2.FONT_HERSHEY_SIMPLEX,
+                        0.85, goal_color, 2, cv2.LINE_AA)
+        images = {**images, "Step 6: Detect Shapes and Find Best Move": result}
 
-
-def show_detection(images):
-    """Show the diagnostic images in a mosaic."""
     if not images:
         return
 
@@ -165,6 +204,15 @@ def show_detection(images):
     cv2.setMouseCallback(window, on_click)
 
 
+# ==========================================================
+# VISION INITIALIZATION FUNCTIONS
+# ==========================================================
+# Locate and rectify the grid, then detect the pieces and map the target cell.
+
+class GridNotDetectedError(RuntimeError):
+    pass
+
+
 def detect_grid(frame, *, diagnostics=None):
     """
     Detect lines using Sobel and the Hough transform.
@@ -190,6 +238,11 @@ def detect_grid(frame, *, diagnostics=None):
     # 3. Combine the positive derivatives
     magnitude = cv2.magnitude(dx_positive, dy_positive)
 
+    # Reject oblique gradients
+    vertical_mask = np.abs(dx) > K_OB * np.abs(dy)
+    horizontal_mask = np.abs(dy) > K_OB * np.abs(dx)
+    magnitude[~(vertical_mask | horizontal_mask)] = 0
+
     # 4. Normalize to the range 0–255
     magnitude_display = cv2.normalize(
         magnitude,
@@ -211,14 +264,16 @@ def detect_grid(frame, *, diagnostics=None):
     hough_space, angles, distances = hough_line(binary)
     # Detect the main peaks and remove duplicates
     _, peak_angles, peak_distances = hough_line_peaks(
-        hough_space,
-        angles,
-        distances,
-        min_distance=20,
-        min_angle=15,
-        threshold = 0.30 * hough_space.max(),
-        num_peaks=8
+        hough_space,  # vote accumulator for candidate lines
+        angles,  # sampled line-normal angles (theta, in radians)
+        distances,  # sampled signed distances from the origin (rho, in pixels)
+        min_distance = HOUGH_MIN_DISTANCE,  # suppress nearby peaks within 20 distance bins
+        min_angle = HOUGH_MIN_ANGLE,  # suppress nearby peaks within 15 angle bins
+        threshold = HOUGH_THRESHOLD * hough_space.max(),  # keep peaks above 30% of the maximum vote count
+        num_peaks = HOUGH_NUM_PEAKS,  # return at most eight peaks
     )
+
+    
     # Convert the binary image to BGR for color annotations.
     annotated_binary = cv2.cvtColor(binary, cv2.COLOR_GRAY2BGR)
 
@@ -276,7 +331,7 @@ def detect_grid(frame, *, diagnostics=None):
         "Step 4: Hough Transform and Grid Detection": annotated_binary,
     }
     if diagnostics is None:
-        show_detection(images)
+        global_display(images)
     else:
         diagnostics.update(images)
 
@@ -364,10 +419,10 @@ def detect_shape_in_cell(cell):
 
     # Check that the contrast is sufficient
     dark, light = np.percentile(gray, (5, 95))
-    if light - dark < 25:
-        return None, None
+    if light - dark < 25: 
+        return None, None  # the cell is empty (no cross or square)
 
-    # Extract dark shapes from the light background
+    # Extract dark shapes from the light background (tresholding)
     _, binary = cv2.threshold(
         gray, 0, 255,
         cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU
@@ -375,20 +430,25 @@ def detect_shape_in_cell(cell):
 
     # Detect contours
     contours, _ = cv2.findContours(
-        binary,
-        cv2.RETR_LIST,
-        cv2.CHAIN_APPROX_SIMPLE
+        binary,                   # Binary input image
+        cv2.RETR_LIST,            # look for all the contours, not just the outer or inner ones
+        cv2.CHAIN_APPROX_SIMPLE   # Remove redundant points along straight segments (this keeps only the angles)
     )
 
     height, width = gray.shape
 
     # Inspect contours from largest to smallest
-    for contour in sorted(contours, key=cv2.contourArea, reverse=True):
+    for contour in sorted(
+        contours,             # List of detected contours
+        key=cv2.contourArea,   # Sort contours by their area
+        reverse=True          # Sort in descending order
+    ):
 
         x, y, w, h = cv2.boundingRect(contour)
         area = cv2.contourArea(contour)
 
-        # Skip contours that are too small
+        # Since contours are sorted by decreasing area, stop if the current contour
+        # covers less than 1.5% of the cell area, as smaller contours are likely noise.
         if area < 0.015 * width * height:
             break
 
@@ -397,9 +457,14 @@ def detect_shape_in_cell(cell):
             continue
 
         # Approximate the contour with a polygon
-        perimeter = cv2.arcLength(contour, True)
+        perimeter = cv2.arcLength(
+            contour,                 
+            True                     # Treat the contour as a closed curve
+        )
         polygon = cv2.approxPolyDP(
-            contour, 0.025 * perimeter, True
+            contour,                 
+            0.025 * perimeter,       # Maximum approximation error (2.5% of the perimeter)
+            True                     # Ensure that the polygon is closed
         )
 
         # Check that the shape is not too elongated
@@ -413,12 +478,10 @@ def detect_shape_in_cell(cell):
             shape = "square"
 
         # Identify a cross
-        elif (
-            len(polygon) >= 8
-            and area < 0.85 * cv2.contourArea(cv2.convexHull(contour))
-        ):
+        elif (len(polygon) >= 8 and area < 0.85 * cv2.contourArea(cv2.convexHull(contour))):
             shape = "cross"
 
+        # Skip contours that do not match either shape
         else:
             continue
 
@@ -455,6 +518,7 @@ def detect_board(frame, H, *, diagnostics=None):
     projected = np.column_stack((corners, np.ones(4))) @ H.T
     denominators = projected[:, 2]
     rectified_display = rectified
+
     # A horizon within the image prevents fitting its entire projection.
     if np.all(denominators > 0) or np.all(denominators < 0):
         projected = projected[:, :2] / denominators[:, None]
@@ -469,7 +533,7 @@ def detect_board(frame, H, *, diagnostics=None):
         display_size = (int(np.ceil(span_x * scale)) + 1, int(np.ceil(span_y * scale)) + 1)
         rectified_display = cv2.warpPerspective(frame, fit @ H, display_size)
     if diagnostics is None:
-        show_detection({"Step 5: Compute Homography and Rectify Image": rectified_display})
+        global_display({"Step 5: Compute Homography and Rectify Image": rectified_display})
     else:
         diagnostics["Step 5: Compute Homography and Rectify Image"] = rectified_display
 
@@ -478,9 +542,7 @@ def detect_board(frame, H, *, diagnostics=None):
     obstacles = []
 
     # Compute the boundaries of the nine cells
-    boundaries = np.rint(
-        np.linspace(0, GRID_SIDE_MM, 4)
-    ).astype(int)
+    boundaries = np.rint(np.linspace(0, GRID_SIDE_MM, 4)).astype(int)
 
     # Iterate over the three rows and columns
     for row in range(3):
@@ -517,71 +579,9 @@ def get_goal_position(best_move):
 
 
 # ==========================================================
-# FULL VISION INITIALIZATION
-# ==========================================================
-
-def initialize_vision(frame):
-    """
-    Initialize the full vision pipeline from a single image.
-
-    Input:
-        frame : camera image
-
-    Output:
-        H : homography to the rectified grid
-        obstacles : polygons detected in the grid, in mm
-        goal_mm : center of the target cell in mm, or None
-    """
-    diagnostics = {}
-    try:
-        grid_points = detect_grid(frame, diagnostics=diagnostics)
-        H = compute_homography(grid_points, frame)
-        board, obstacles = detect_board(frame, H, diagnostics=diagnostics)
-        best_move = find_best_move(board)
-        goal_mm = get_goal_position(best_move)
-
-        grid_size = GRID_SIDE_MM + 1
-        result = cv2.warpPerspective(frame, H, (grid_size, grid_size))
-        cell_size = GRID_SIDE_MM / 3
-        shape_colors = {"square": (0, 210, 255), "cross": (255, 220, 0)}
-        occupied_cells = ((row, col, shape) for (row, col), shape in np.ndenumerate(board)
-                          if shape is not None)
-        for (row, col, shape), obstacle in zip(occupied_cells, obstacles):
-            color = shape_colors[shape]
-            vertices = np.rint(obstacle.exterior.coords[:-1]).astype(np.int32)
-            for x, y in vertices:
-                cv2.circle(result, (int(x), int(y)), 5, (0, 0, 255), -1, cv2.LINE_AA)
-            label_origin = (round(col * cell_size) + 12, round(row * cell_size) + 32)
-            cv2.putText(result, shape.capitalize(), label_origin, cv2.FONT_HERSHEY_SIMPLEX,
-                        0.85, (0, 0, 0), 5, cv2.LINE_AA)
-            cv2.putText(result, shape.capitalize(), label_origin, cv2.FONT_HERSHEY_SIMPLEX,
-                        0.85, color, 2, cv2.LINE_AA)
-        if goal_mm is not None:
-            goal_x, goal_y = map(round, goal_mm)
-            row, col = best_move
-            label_origin = (round(col * cell_size) + 12, round(row * cell_size) + 32)
-            goal_color = (0, 200, 0)
-            half_size = round(cell_size * 0.21)
-            cv2.rectangle(result, (goal_x - half_size, goal_y - half_size),
-                          (goal_x + half_size, goal_y + half_size), goal_color, 4, cv2.LINE_AA)
-            cv2.drawMarker(result, (goal_x, goal_y), (0, 0, 255),
-                           cv2.MARKER_CROSS, 36, 4, cv2.LINE_AA)
-            cv2.putText(result, "best moove", label_origin, cv2.FONT_HERSHEY_SIMPLEX,
-                        0.85, (0, 0, 0), 5, cv2.LINE_AA)
-            cv2.putText(result, "best moove", label_origin, cv2.FONT_HERSHEY_SIMPLEX,
-                        0.85, goal_color, 2, cv2.LINE_AA)
-        diagnostics["Step 6: Detect Shapes and Find Best Move"] = result
-    finally:
-        show_detection(diagnostics)
-
-    return H, obstacles, goal_mm
-
-
-# ==========================================================
 # REAL TIME
 # ==========================================================
-
-THYMIO_MARKER_ID = 0
+# Estimate the Thymio pose and project it onto the camera image.
 
 
 def detect_thymio(frame, H, detector=None):
@@ -624,6 +624,39 @@ def draw_thymio(frame, thymio_pos, to_camera):
 
     cv2.putText(frame, label, (15, 30), cv2.FONT_HERSHEY_SIMPLEX,
                 0.7, (0, 255, 0), 2, cv2.LINE_AA)
+
+
+# ==========================================================
+# FULL VISION INITIALIZATION
+# ==========================================================
+# Process one frame to obtain the homography, obstacles, and target position.
+
+def initialize_vision(frame):
+    """
+    Initialize the full vision pipeline from a single image.
+
+    Input:
+        frame : camera image
+
+    Output:
+        H : homography to the rectified grid
+        obstacles : polygons detected in the grid, in mm
+        goal_mm : center of the target cell in mm, or None
+    """
+    diagnostics = {}
+    detection_result = None
+    try:
+        grid_points = detect_grid(frame, diagnostics=diagnostics)
+        H = compute_homography(grid_points, frame)
+        board, obstacles = detect_board(frame, H, diagnostics=diagnostics)
+        best_move = find_best_move(board)
+        goal_mm = get_goal_position(best_move)
+
+        detection_result = (frame, H, board, obstacles, best_move, goal_mm)
+    finally:
+        global_display(diagnostics, detection_result=detection_result)
+
+    return H, obstacles, goal_mm
 
 
 # ==========================================================
